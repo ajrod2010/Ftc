@@ -28,6 +28,9 @@
  */
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLStatus;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -35,18 +38,9 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-
-import com.qualcomm.robotcore.hardware.I2cAddr;
-import com.qualcomm.robotcore.hardware.I2cDeviceSynch;
-import com.qualcomm.robotcore.hardware.I2cDeviceSynchSimple;
-
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.LLStatus;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-
-import java.util.List;
-
+import org.firstinspires.ftc.teamcode.Prism.Color;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver;
+import org.firstinspires.ftc.teamcode.Prism.PrismAnimations;
 
 /*
  * This OpMode illustrates how to program your robot to drive field relative.  This means
@@ -62,9 +56,9 @@ import java.util.List;
  * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
  *
  */
-@TeleOp(name = "Robot: Field Relative Mecanum Drive", group = "Robot")
+@TeleOp(name = "Final Driver Code", group = "Robot")
 
-public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
+public class FinalDriverCode extends OpMode {
 
     // This declares the four motors needed
     DcMotor frontLeftDrive;
@@ -77,17 +71,22 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
 
     DcMotor intake;
 
-    I2cDeviceSynch prism;
+    GoBildaPrismDriver prism;
 
 
-    Boolean canShoot;
+    Boolean canShoot = false;
 
     Limelight3A camera;
+
+    Boolean lightRed = true;
 
 
 
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
+
+    PrismAnimations.Solid solidGreen = new PrismAnimations.Solid(Color.GREEN);
+    PrismAnimations.Solid solidRed = new PrismAnimations.Solid(Color.RED);
 
     @Override
     public void init() {
@@ -104,11 +103,11 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
 
         RevHubOrientationOnRobot RevOrientation = new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.LEFT, RevHubOrientationOnRobot.UsbFacingDirection.UP);
         imu.initialize(new IMU.Parameters(RevOrientation));
-/*
-        prism = hardwareMap.get(I2cDeviceSynch.class, "prism");
-        prism.setI2cAddress(I2cAddr.create7bit(0x40));
-        prism.engage();
- */
+
+        prism = hardwareMap.get(GoBildaPrismDriver.class,"prism");
+//        prism.setI2cAddress(I2cAddr.create7bit(0x40));
+//        prism.engage();
+
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -126,6 +125,9 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
         imu = hardwareMap.get(IMU.class, "imu");
         //camera.pipelineSwitch(0);
         camera.start();
+        prism.insertAndUpdateAnimation(GoBildaPrismDriver.LayerHeight.LAYER_0, solidRed);
+//        sleep(3000);
+//        prism.insertAndUpdateAnimation(GoBildaPrismDriver.LayerHeight.LAYER_1, solidGreen);
     }
 
     @Override
@@ -150,9 +152,24 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
         telemetry.addData("Is camera working?", result.isValid());
         if (result != null) {
             if (result.isValid()) {
-                canShoot = Math.abs(result.getTx()) < 4.0;
+                canShoot = Math.abs(result.getTx()) < 5.0;
             }
         }
+
+
+        if (canShoot && lightRed) {
+            prism.clearAllAnimations();
+            prism.insertAndUpdateAnimation(GoBildaPrismDriver.LayerHeight.LAYER_1, solidGreen);
+            lightRed = false;
+        }
+
+        if (!canShoot && !lightRed) {
+            prism.clearAllAnimations();
+            prism.insertAndUpdateAnimation(GoBildaPrismDriver.LayerHeight.LAYER_0, solidRed);
+            lightRed = true;
+        }
+
+
         telemetry.addData("can shoot?", canShoot);
 
         // If you press the A button, then you reset the Yaw to be zero from the way
@@ -180,14 +197,21 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
             launcherLeft.setPower(0);
             launcherRight.setPower(0);
         }
+//        if (gamepad2.left_trigger > 0.85) {
+//            launcherLeft.setPower(0.8);
+//            launcherRight.setPower(-0.8);
+//        } else {
+//            launcherLeft.setPower(0);
+//            launcherRight.setPower(0);
+//        }
 
         // If you hold b button, the conveyor belt moves, otherwise, it does nothing
-        if (gamepad2.b) {
+        if (gamepad2.y) {
             conveyor.setPower(-1);
         } else {
             conveyor.setPower(0);
         }
-        if (gamepad2.y) {
+        if (gamepad2.b) {
             conveyor.setPower(1);
         } else {
             conveyor.setPower(0);
@@ -220,17 +244,17 @@ public class RobotTeleopMecanumFieldRelativeDrive extends OpMode {
         // Finally, call the drive method with robot relative forward and right amounts
         drive(newForward, newRight, rotate);
     }
-/*
+
     //this changes the colors of all the LEDs based on RGB input
-    void setAll(int r, int g, int b) {
-        byte[] data = new byte[] {
-                (byte) r,
-                (byte) g,
-                (byte) b
-        };
-        prism.write(0x00, data);
-    }
-*/
+//    void setAll(int r, int g, int b) {
+//        byte[] data = new byte[] {
+//                (byte) r,
+//                (byte) g,
+//                (byte) b
+//        };
+//        prism.write(0x00, data);
+//    }
+
     // Thanks to FTC16072 for sharing this code!!
     public void drive(double forward, double right, double rotate) {
         // This calculates the power needed for each wheel based on the amount of forward,
